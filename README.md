@@ -109,6 +109,41 @@ difference (twin mean minus treated, over the sample SD) for every
 covariate; the largest absolute value is flagged above 0.25. The stability
 table shows how much the shortlist changes when each covariate is removed.
 
+## Formulas
+
+For the treated unit $t$ and a unit $i$ with covariate vectors $\mathbf{x}$,
+the default distance is Mahalanobis, using the covariance matrix
+$\mathbf{S}$ of the covariates over the whole estimation sample (the
+`strata()` option limits who may be a twin, not the sample behind
+$\mathbf{S}$):
+
+$$d_i = \sqrt{(\mathbf{x}_i - \mathbf{x}_t)^{\top} \mathbf{S}^{-1} (\mathbf{x}_i - \mathbf{x}_t)}$$
+
+With `standardize`, $\mathbf{S}^{-1}$ is replaced by the identity matrix after
+each covariate is z-scored, so $d_i$ is the Euclidean distance between
+z-scores. If $\mathbf{S}$ is singular, `invsym()` drops the collinear
+covariates and the note says which.
+
+With `pretrend()`, or `time()`, `outcome()`, and `window()`, each pre-policy
+period $s$ of the outcome is z-scored across units (after subtracting the
+first period when `growth` is given), and the path enters in quadrature with
+weight $\lambda$ = `preweight()`:
+
+$$d_i = \sqrt{(\mathbf{x}_i - \mathbf{x}_t)^{\top} \mathbf{S}^{-1} (\mathbf{x}_i - \mathbf{x}_t) + \lambda \sum_s (z_{is} - z_{ts})^2}$$
+
+The twins are the `ntwins()` candidates with the smallest $d_i$, after any
+`caliper()` drops candidates with $d_i$ above the caliper.
+
+The balance table's standardized difference for covariate $m$ is
+$(\bar{x}^{\text{twins}}_m - x_{tm}) / s_m$, where $\bar{x}^{\text{twins}}_m$
+is the mean over the twins and $s_m$ is the standard deviation over the
+estimation sample; values above 0.25 in absolute value are flagged.
+
+The stability table reports, for each covariate removed in turn, the
+overlap of the new shortlist $A$ with the base shortlist $B$ as the
+Jaccard index $|A \cap B| / |A \cup B|$, which is 1 for the same twins and
+0 for none in common.
+
 ## Stored results
 
 `peermatch` is rclass:
