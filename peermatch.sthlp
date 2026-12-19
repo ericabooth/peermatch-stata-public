@@ -29,7 +29,7 @@
 {cmd:peermatch} [{varlist}] {ifin}{cmd:,} {cmd:id(}{varname}{cmd:)}
 {cmd:treated(}{it:unit}{cmd:)} [{it:options}]
 
-{p 4 6 2}{it:varlist} holds the numeric matching covariates.  It may be
+{p 4 6 2}{it:varlist} names the numeric matching covariates.  It may be
 omitted when the match is on the outcome's pre-policy path alone
 ({cmd:pretrend()} or {cmd:time()}).  Observations with a missing
 covariate, strata value, or id are excluded.{p_end}
@@ -69,7 +69,7 @@ covariate, strata value, or id are excluded.{p_end}
 
 {pstd}
 {cmd:peermatch} finds the comparison units that most resemble one treated
-unit on a set of covariates {hline 2} its "policy twins."  It computes the
+unit on a set of covariates, its "policy twins."  It computes the
 Mahalanobis distance from every candidate to the treated unit, ranks the
 candidates from nearest to farthest, and reports the {cmd:ntwins()}
 closest.  Ties are broken by data order, so results are exactly reproducible
@@ -99,9 +99,9 @@ check, and the options keep them apart so each can be stated and defended.
 
 {phang}{bf:The pool.}  Who is a candidate at all.  {ifin} restricts the
 sample; {cmd:strata()} requires an exact match on a few variables (a sector,
-a size class, a metro flag); {cmd:caliper()} refuses candidates farther than
-a stated distance.  A stratum is a strong statement: no unit outside it can
-be a twin, however similar.{p_end}
+a size class, a metro flag); {cmd:caliper()} excludes candidates farther than
+a stated distance.  Setting a stratum is a strong restriction: no unit outside
+it can be a twin, however similar.{p_end}
 
 {phang}{bf:The covariates.}  What "similar" is measured on: the {it:varlist},
 and, when the design is a before/after comparison, the outcome's own path
@@ -109,7 +109,7 @@ before the policy ({cmd:pretrend()} or {cmd:time()}).  Covariates should
 describe conditions the unit cannot easily change and that plausibly drive
 the outcome.  Including the outcome's pre-policy path is the small-{it:N}
 analogue of checking parallel trends: twins that moved with the treated unit
-before the policy are the ones whose later divergence means something.{p_end}
+before the policy are the ones whose later divergence is informative.{p_end}
 
 {phang}{bf:The metric.}  Mahalanobis distance by default, which rescales each
 covariate by its spread and discounts correlated covariates so no one
@@ -147,7 +147,7 @@ scales differ wildly and the correlation structure is noisy in small
 samples.{p_end}
 
 {phang}{cmd:generate(}{it:newvar}{cmd:)} creates a {cmd:double} variable
-holding each in-sample unit's distance to the treated unit (0 for the
+containing each in-sample unit's distance to the treated unit (0 for the
 treated unit itself), including units outside the strata or caliper, which
 is useful for plotting the full distance distribution or for choosing a
 caliper.  In the panel form the distance is repeated on every row of the
@@ -165,7 +165,7 @@ stratum.{p_end}
 
 {phang}{cmd:caliper(}{it:#}{cmd:)} drops candidates farther than {it:#} from
 the treated unit, on the distance scale in use.  Fewer than {cmd:ntwins()}
-twins may then be returned, and {cmd:r(k)} says how many; when no candidate
+twins may then be returned, and {cmd:r(k)} records how many; when no candidate
 is within the caliper the command stops with an error and names the nearest
 distance.  Under the Mahalanobis metric a caliper of 2 or 3 is loose; under
 {cmd:standardize} it scales with the number of covariates.  Run once with
@@ -210,8 +210,8 @@ option only prints it.{p_end}
 time (and, when a path is given, with the covariates alone and the path
 alone) and reports how many twins each version shares with the shortlist and
 the Jaccard overlap (shared over the union; 1 means the same list).  A
-covariate whose removal changes the list by half is the covariate doing the
-work.  The table is returned in {cmd:r(stability)}.{p_end}
+covariate whose removal changes half the list is the covariate that most
+determines which units are chosen.  The table is returned in {cmd:r(stability)}.{p_end}
 
 {phang}{cmd:saving(}{it:filename}[{cmd:, replace}]{cmd:)} writes the
 shortlist as a ledger file: one row for the treated unit ({cmd:twin_rank}
@@ -232,12 +232,12 @@ the project before the outcome data arrive.{p_end}
 The ranked table lists the twins, nearest first, with their distances.  The
 {bf:support} line below it gives the distance to the last twin and the
 median distance among all candidates: when the last twin is farther away
-than the typical candidate, the shortlist has reached past the units that
+than the typical candidate, the shortlist includes units that do not closely
 resemble the treated one, and a smaller {cmd:ntwins()} or a caliper is in
 order.  With {cmd:balance}, a standardized difference near zero on every row
-says the twins resemble the treated unit on the things you chose to match;
-a large one says the pool holds no close match on that variable, and the
-sign says which way the twins are off.  The command flags the largest
+shows that the twins resemble the treated unit on the things you chose to
+match; a large one shows that the pool contains no close match on that
+variable, and the sign shows which way the twins differ.  The command flags the largest
 absolute value when it exceeds 0.25.
 
 
@@ -264,7 +264,7 @@ finding, and {cmd:caliper()} turns it into an explicit result.
 {pstd}
 {bf:What peermatch does not do.}  It does not weight the selected twins,
 estimate effects, or compute intervals.  Treat the twin list as the starting
-point for a comparative case study, or as the donor pool handed to a
+point for a comparative case study, or as the donor pool passed to a
 synthetic-control or difference-in-differences command.
 
 
@@ -343,7 +343,7 @@ synthetic-control or difference-in-differences command.
 {synopt :{cmd:r(caliper)}}the caliper, when one was given{p_end}
 
 {p2col 5 18 22 2: Macros}{p_end}
-{synopt :{cmd:r(twins)}}ids of the twins, nearest first; each id wrapped in compound quotes so ids with spaces survive (extract with {cmd:local x : word # of `r(twins)'}){p_end}
+{synopt :{cmd:r(twins)}}ids of the twins, nearest first; each id wrapped in compound quotes so ids with spaces stay intact (extract with {cmd:local x : word # of `r(twins)'}){p_end}
 {synopt :{cmd:r(dists)}}distances aligned with {cmd:r(twins)}{p_end}
 {synopt :{cmd:r(treated)}}id of the treated unit{p_end}
 {synopt :{cmd:r(metric)}}{cmd:mahalanobis} or {cmd:standardized}{p_end}
@@ -352,7 +352,7 @@ synthetic-control or difference-in-differences command.
 
 {p2col 5 18 22 2: Matrices}{p_end}
 {synopt :{cmd:r(balance)}}rows = covariates and path columns; columns treated, twins, sample, stddiff{p_end}
-{synopt :{cmd:r(stability)}}rows = each removed ingredient; columns twins, shared, overlap (with {cmd:stability}){p_end}
+{synopt :{cmd:r(stability)}}rows = each removed covariate or block; columns twins, shared, overlap (with {cmd:stability}){p_end}
 {p2colreset}{...}
 
 

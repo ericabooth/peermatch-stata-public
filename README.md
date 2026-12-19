@@ -2,19 +2,19 @@
 
 Policy-twin selection by Mahalanobis distance, for Stata 16.0+.
 
-`peermatch` answers a question that comes up constantly in small-N program
+`peermatch` is for a question that comes up constantly in small-N program
 evaluation: one district, county, campus, hospital, or firm adopted a policy;
 which untreated units look most like it? The command computes the
 Mahalanobis distance from every candidate to the treated unit on a set of
 covariates, ranks the candidates from nearest to farthest, and reports the k
-closest "policy twins." Results are deterministic: no seed, no randomness, so
-the same data always return the same twins.
+closest "policy twins." Results are deterministic, with no seed and no
+randomness, so the same data always give the same twins.
 
 Version 0.2 adds what a reviewer asks for next, while leaving the defaults
 unchanged:
 
 - **The pool.** `strata()` requires an exact match on a few variables (a
-  sector, a size class, a metro flag); `caliper()` refuses candidates farther
+  sector, a size class, a metro flag); `caliper()` excludes candidates farther
   than a stated distance, so "no adequate twins" becomes an explicit result.
 - **The outcome's path before the policy.** `pretrend()` on wide data, or
   `time()`, `outcome()`, and `window()` on a long panel, add the pre-policy
@@ -85,7 +85,7 @@ peermatch [varlist] [if] [in], id(varname) treated(unit)
 - `generate(newvar)`: store each in-sample unit's distance to the treated
   unit (0 for the treated unit itself).
 - `strata(varlist)`: candidates must match the treated unit exactly on these.
-- `caliper(#)`: drop candidates farther than this; `r(k)` says how many remain.
+- `caliper(#)`: drop candidates farther than this; `r(k)` records how many remain.
 - `pretrend(varlist)`: wide data, one column per pre-policy period of the
   outcome. Each column is z-scored and the path enters the distance in
   quadrature with the covariates.
@@ -102,8 +102,8 @@ peermatch [varlist] [if] [in], id(varname) treated(unit)
 
 The ranked table lists the twins with their distances. The support line
 compares the last twin's distance with the median candidate's: when the
-last twin is farther than the typical candidate, the shortlist has reached
-past the units that resemble the treated one. The balance table gives the
+last twin is farther than the typical candidate, the shortlist includes
+units that do not closely resemble the treated one. The balance table gives the
 treated value, the twin mean, the sample mean, and the standardized
 difference (twin mean minus treated, over the sample SD) for every
 covariate; the largest absolute value is flagged above 0.25. The stability
@@ -121,11 +121,11 @@ table shows how much the shortlist changes when each covariate is removed.
 | `r(kth_dist)`, `r(median_dist)` | distance to the last twin; median distance among candidates |
 | `r(max_stddiff)` | largest absolute standardized difference |
 | `r(caliper)` | the caliper, when given |
-| `r(twins)` | ids of the k nearest twins, nearest first; each id compound-quoted so ids with spaces survive |
+| `r(twins)` | ids of the k nearest twins, nearest first; each id compound-quoted so ids with spaces stay intact |
 | `r(dists)` | space-separated distances aligned with `r(twins)` |
 | `r(treated)`, `r(metric)`, `r(covariates)`, `r(pretrend)`, `r(strata)`, `r(outcome)`, `r(window)` | what was used |
 | `r(balance)` | covariates and path columns by (treated, twins, sample, stddiff) |
-| `r(stability)` | removed ingredient by (twins, shared, overlap) |
+| `r(stability)` | removed covariate or block by (twins, shared, overlap) |
 
 Extract individual twins with `local x : word # of `r(twins)'`.
 
