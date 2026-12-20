@@ -2,6 +2,14 @@
 
 Policy-twin selection by Mahalanobis distance, for Stata 16.0+.
 
+Since 0.3.0, `peermatch` runs through
+[`peerpick`](https://github.com/ericabooth/peerpick-stata-public) (same
+author), which must be installed. The syntax, the twins, their distances,
+and the stored results are the same as in 0.2.1; `tests/test_compat_021.do`
+checks this against a frozen copy of 0.2.1. For new work, `peerpick` with
+`path()` or `method(trajectory)` does the same job and adds pruning rules,
+a status for every unit, and a ledger file.
+
 `peermatch` is for a question that comes up constantly in small-N program
 evaluation: one district, county, campus, hospital, or firm adopted a policy;
 which untreated units look most like it? The command computes the
@@ -36,6 +44,7 @@ those jobs once the twins are chosen.
 ## Install
 
 ```stata
+net install peerpick, from("https://raw.githubusercontent.com/ericabooth/peerpick-stata-public/main/") replace
 net install peermatch, from("https://raw.githubusercontent.com/ericabooth/peermatch-stata-public/main/") replace force
 help peermatch
 ```
@@ -196,8 +205,20 @@ folder as the argument (`stata-mp -b do test_peermatch.do "<package folder>"`);
 with no argument it uses the current folder, or the `peermatch.ado` it finds
 on the adopath.
 
+`tests/test_compat_021.do` runs 16 calls (wide and long, strata, caliper,
+z-scores, growth, weighted paths, path only) through both 0.2.1, kept as
+`tests/fixtures/peermatch021.ado`, and 0.3.0, and asserts the same twins in
+the same order at the same distances. Run it from the repository folder:
+`do tests/test_compat_021.do`.
+
 ## Changelog
 
+- 0.3.0 (2026-12-20): `peermatch` now runs through `peerpick` 0.2.0, which
+  must be installed. Same syntax, twins, distances, error codes, and stored
+  results. New: the output's `units` and `check` lines; `r(prune_text)`,
+  `r(checks)`, `r(checks_text)`, `r(status)`, and `r(prune)`. Candidates tied
+  at the same distance are now taken in id order (0.2.1 used data order).
+  New test `tests/test_compat_021.do` against a frozen copy of 0.2.1.
 - 0.2.1 (2026-11-14): new command and repository name; behaviour unchanged.
 - 0.2.0 (2026-11-14): `strata()`, `caliper()`, `pretrend()`, the panel form
   (`time()`, `outcome()`, `window()`, `growth`, `preweight()`), `balance`,

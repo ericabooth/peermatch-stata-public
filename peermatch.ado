@@ -1,15 +1,15 @@
-*! version 0.2.1  2026-11-14  Eric A. Booth, Sr Researcher, Texas 2036
-*! peermatch: policy-twin selection by Mahalanobis distance
+*! version 0.3.0  2026-12-20  Eric A. Booth, Sr Researcher, Texas 2036
+*! peermatch: policy-twin selection by Mahalanobis distance (runs through peerpick)
+* 0.3.0  2026-12-20  peermatch now runs through peerpick 0.2.0 (method knn, or
+*                   method trajectory for time()/outcome()/window()), so the
+*                   twins also get peerpick's pruning report, checks, status
+*                   variable, and stored counts.  Syntax, defaults, and the
+*                   r() names of 0.2.1 are kept.  generate() is now missing
+*                   for units outside the treated unit's strata().
 * 0.2.1  2026-11-14  new command name; no change in behaviour
-* 0.2.0  2026-11-14  strata() and caliper() shape the pool; pretrend() and
-*                   time()/outcome()/window() match on the outcome path
-*                   before the policy; balance table and support line;
-*                   stability (leave one covariate out); saving() writes
-*                   the shortlist as a ledger file.  Defaults unchanged.
-* 0.1.1  2026-11-09  generate() fills a temporary variable and renames it
-*                   only after the distances are computed, so an error
-*                   leaves no half-made variable behind
-* version 16.0 suffices: uses only long-standing Mata, frames, and syntax.
+* 0.2.0  2026-11-14  strata(), caliper(), pretrend(), time()/outcome()/window(),
+*                   balance, support line, stability, saving()
+* 0.1.1  2026-11-09  generate() is created only after a successful run
 
 program define peermatch, rclass
     version 16.0
@@ -21,6 +21,12 @@ program define peermatch, rclass
           TIme(varname numeric) OUTcome(varname numeric) WINdow(numlist min=2 max=2 sort) ///
           BALance STABility SAVing(string asis) noDISPlay ]
 
+    capture which peerpick
+    if _rc {
+        display as error "peermatch 0.3 runs through peerpick 0.2.0 or newer; install it with"
+        display as error `"  net install peerpick, from("https://raw.githubusercontent.com/ericabooth/peerpick-stata-public/main/src/") replace"'
+        exit 199
+    }
     local covs `varlist'
     if "`covs'" == "" & "`pretrend'" == "" & "`time'" == "" {
         display as error "give at least one covariate, or pretrend(), or time() with outcome() and window()"
@@ -34,9 +40,12 @@ program define peermatch, rclass
         display as error "caliper() must be positive"
         exit 198
     }
-
-    * ---- panel form: build the wide pre-period file in a frame, then recurse --
-    if "`time'" != "" | "`outcome'" != "" | "`window'" != "" {
+    if `ntwins' < 1 {
+        display as error "ntwins() must be a positive integer"
+        exit 198
+    }
+    local panel = ("`time'" != "" | "`outcome'" != "" | "`window'" != "")
+    if `panel' {
         if "`time'" == "" | "`outcome'" == "" | "`window'" == "" {
             display as error "time(), outcome(), and window(first last) go together"
             exit 198
@@ -45,40 +54,32 @@ program define peermatch, rclass
             display as error "pretrend() is for wide data; with time() give outcome() and window() instead"
             exit 198
         }
-        local pass ""
-        if "`generate'" != "" local pass `pass' generate(`generate')
-        if "`strata'" != ""   local pass `pass' strata(`strata')
-        if `"`saving'"' != "" local pass `"`pass' saving(`saving')"'
-        _tm_panel `covs' `if' `in', id(`id') treated(`treated') ntwins(`ntwins') ///
-            `standardize' caliper(`caliper') `growth' preweight(`preweight') ///
-            time(`time') outcome(`outcome') window(`window') `balance' `stability' `display' `pass'
-        return add
-        exit
     }
+    if "`generate'" != "" confirm new variable `generate'
 
-    * ---- sample -------------------------------------------------------------
+    * ---- the checks of 0.2.1, so error codes stay the same -------------------
     marksample touse, novarlist
     markout `touse' `covs' `pretrend'
     markout `touse' `id' `strata', strok
-
-    * ---- id variable as string, for safe matching and reporting -------------
+    if `panel' {
+        tokenize `window'
+        local w0 `1'
+        local w1 `2'
+    }
     tempvar id_str
     capture confirm string variable `id'
-    if _rc == 0 {
-        quietly gen `id_str' = strtrim(`id')
-    }
-    else {
-        quietly gen `id_str' = strtrim(string(`id', "%16.0g"))
-    }
+    if _rc == 0 quietly gen `id_str' = strtrim(`id')
+    else quietly gen `id_str' = strtrim(string(`id', "%16.0g"))
     quietly replace `touse' = 0 if `id_str' == ""
-
-    * ---- validate the treated unit ------------------------------------------
     local treatval = strtrim(`"`treated'"')
     if `"`treatval'"' == "" {
         display as error "treated() cannot be empty"
         exit 198
     }
-    quietly count if `id_str' == `"`treatval'"' & `touse'
+    tempvar onerow
+    if `panel' quietly bysort `touse' `id' (`time'): gen byte `onerow' = (_n == 1) & `touse'
+    else quietly gen byte `onerow' = `touse'
+    quietly count if `id_str' == `"`treatval'"' & `onerow'
     if r(N) == 0 {
         display as error `"treated unit "`treatval'" not found in `id' (within the estimation sample)"'
         exit 111
@@ -87,11 +88,8 @@ program define peermatch, rclass
         display as error `"treated unit "`treatval'" matches `r(N)' observations in `id'; ids must be unique"'
         exit 459
     }
-
-    * ---- candidates: the sample, minus the treated unit, within the strata ----
     tempvar cand
-    quietly gen byte `cand' = `touse'
-    quietly replace `cand' = 0 if `id_str' == `"`treatval'"'
+    quietly gen byte `cand' = `onerow' & `id_str' != `"`treatval'"'
     foreach s of local strata {
         capture confirm string variable `s'
         if _rc == 0 {
@@ -103,158 +101,177 @@ program define peermatch, rclass
             quietly replace `cand' = 0 if `s' != r(min)
         }
     }
-
-    * ---- validate ntwins against the pool ----------------------------------
-    quietly count if `touse'
-    local nobs = r(N)
     quietly count if `cand'
-    local npool = r(N)
-    if `npool' < 1 {
+    local npool0 = r(N)
+    if `npool0' < 1 {
         display as error "no comparison units: the sample holds only the treated unit" _c
         if "`strata'" != "" display as error ", or no other unit shares its strata() values"
         else display as error ""
         exit 2001
     }
-    if `ntwins' < 1 {
-        display as error "ntwins() must be a positive integer"
+    if `ntwins' > `npool0' {
+        if "`strata'" != "" display as error "ntwins(`ntwins') exceeds the `npool0' comparison unit(s) that share the treated unit's strata() values"
+        else display as error "ntwins(`ntwins') exceeds the `npool0' available comparison units"
         exit 198
     }
-    if `ntwins' > `npool' {
-        if "`strata'" != "" display as error "ntwins(`ntwins') exceeds the `npool' comparison unit(s) that share the treated unit's strata() values"
-        else display as error "ntwins(`ntwins') exceeds the `npool' available comparison units"
-        exit 198
+    if "`covs'" != "" & "`pretrend'" == "" & !`panel' {
+        * every covariate constant: distances are undefined
+        local nonconst 0
+        foreach v of local covs {
+            quietly summarize `v' if `touse'
+            if r(sd) > 0 & r(sd) < . local nonconst 1
+        }
+        if !`nonconst' {
+            if "`standardize'" != "" {
+                display as error "all covariates are constant; distances are undefined"
+                exit 198
+            }
+            display as error "covariance matrix has rank 0; distances are undefined"
+            exit 506
+        }
     }
 
-    * ---- optional distance variable ------------------------------------------
-    tempvar gendist twinrank
-    local genwork ""
-    if "`generate'" != "" {
-        confirm new variable `generate'
-        quietly gen double `gendist' = .
-        local genwork "`gendist'"
+    * ---- run peerpick --------------------------------------------------------
+    local metric = cond("`standardize'" != "", "standardized", "mahalanobis")
+    local dist   = cond("`standardize'" != "", "euclidean", "mahalanobis")
+    local opts `"id(`id') focal(`"`treatval'"') k(`ntwins') distance(`dist') nodisplay replace"'
+    if "`strata'" != "" local opts `"`opts' strata(`strata')"'
+    if `caliper' > 0    local opts `"`opts' caliper(`caliper')"'
+    if `panel' {
+        local opts `"`opts' method(trajectory) time(`time') outcome(`outcome') pre(`w0' `w1') pathweight(`preweight') `growth'"'
     }
-    quietly gen int `twinrank' = .
-
-    * ---- compute -------------------------------------------------------------
-    local usestd = ("`standardize'" != "")
-    local showtab = ("`display'" == "")
-    mata: tm_findtwins("`covs'", "`pretrend'", "`id_str'", `"`treatval'"', ///
-        `ntwins', "`touse'", "`cand'", "`genwork'", "`twinrank'", `usestd', ///
-        ("`growth'" != ""), `preweight', `caliper', `showtab')
-    local k = `tm_k'
-    if `k' == 0 {
-        display as error "no comparison unit lies within caliper(`caliper'); the nearest is at distance `tm_nearest'"
-        exit 2000
+    else if "`pretrend'" != "" {
+        local opts `"`opts' method(knn) path(`pretrend') pathweight(`preweight') `growth'"'
     }
-    if `k' < `ntwins' & `showtab' {
+    tempvar g
+    local gp = substr("`g'", 1, 20)
+    local oldlast `"$PEERPICK_last"'
+    capture noisily peerpick `covs' `if' `in', `opts' generate(`gp')
+    local rc = _rc
+    if `rc' {
+        global PEERPICK_last `"`oldlast'"'
+        capture drop `gp'_*
+        exit `rc'
+    }
+    local k        = r(k)
+    local N        = r(N)
+    local npool    = r(N_pool)
+    local kth      = r(kth_dist)
+    local med      = r(median_dist)
+    local maxsmd   = r(max_stddiff)
+    local ptext    `"`r(prune_text)'"'
+    local checks   `"`r(checks)'"'
+    local ctext    `"`r(checks_text)'"'
+    local ctext0   `"`ctext'"'
+    local note     `"`r(note)'"'
+    tempname B ST PR
+    capture confirm matrix r(balance)
+    local haveB = (_rc == 0)
+    if `haveB' matrix `B' = r(balance)
+    matrix `ST' = r(status)
+    matrix `PR' = r(prune)
+    if `haveB' matrix colnames `B' = treated twins sample stddiff
+    if `k' < `ntwins' & `caliper' > 0 & "`display'" == "" {
         display as text "note: caliper(`caliper') leaves `k' of the `ntwins' twins requested"
     }
 
-    if "`generate'" != "" {
-        rename `gendist' `generate'
-        if `usestd' {
-            label variable `generate' "Euclidean distance (z-scored covariates) to `treatval'"
-        }
-        else {
-            label variable `generate' "Mahalanobis distance to `treatval'"
-        }
-        if "`pretrend'" != "" label variable `generate' "Distance (covariates and pre-trend) to `treatval'"
-        if `showtab' display as text `"distance to "`treatval'" stored in {bf:`generate'}"'
+    * twins and distances in rank order
+    tempvar first
+    if `panel' quietly bysort `id' (`time'): gen byte `first' = (_n == 1)
+    else quietly gen byte `first' = 1
+    local twins ""
+    local dists ""
+    forvalues r = 1/`k' {
+        quietly levelsof `id_str' if `gp'_rank == `r' & `first', local(u) clean
+        quietly summarize `gp'_dist if `gp'_rank == `r' & `first', meanonly
+        local twins `"`twins' `"`u'"'"'
+        local dd = strofreal(r(mean), "%12.0g")
+        local dists `dists' `dd'
     }
+    local twins : list retokenize twins
+    local dists = strtrim("`dists'")
 
-    * ---- support: how far is the k-th twin, against the pool -------------------
-    local kth = `tm_kth'
-    local med = `tm_median'
-    if `showtab' {
+    * ---- stability: drop one ingredient and re-pick ------------------------------
+    tempname S
+    local ns 0
+    if "`stability'" != "" {
+        quietly peerpick stability, nodisplay
+        capture confirm matrix r(dropfactor)
+        if !_rc {
+            matrix `S' = r(dropfactor)
+            local rn : rownames `S'
+            local snames ""
+            tempname S2
+            local i 0
+            foreach v of local rn {
+                local ++i
+                local ncov : word count `covs'
+                * 0.2.1 dropped single covariates only when there were two or more
+                if !inlist("`v'", "covariates_only", "path_only") & `ncov' < 2 continue
+                local lab = cond("`v'" == "covariates_only", "covariates only", cond("`v'" == "path_only", "pre-trend only", "-`v'"))
+                matrix `S2' = nullmat(`S2') \ (`S'[`i', 2], `S'[`i', 4], `S'[`i', 3])
+                local snames `"`snames' "`lab'""'
+                local ++ns
+            }
+            if `ns' > 0 {
+                matrix `S' = `S2'
+                matrix colnames `S' = twins shared overlap
+            }
+        }
+    }
+    global PEERPICK_last `"`oldlast'"'
+
+    * ---- display ---------------------------------------------------------------
+    if "`display'" == "" {
+        display as text ""
+        display as text "Policy twins for " as result `"`treatval'"' as text " (metric: " ///
+            cond("`standardize'" != "", "Euclidean on z-scores", "Mahalanobis") ///
+            cond("`pretrend'" != "" | `panel', " + pre-trend path", "") ", `npool' comparison units)"
+        display as text "{hline 48}"
+        display as text %-6s "Rank" " " %-28s "Unit" " " %12s "Distance"
+        display as text "{hline 48}"
+        forvalues r = 1/`k' {
+            local u : word `r' of `twins'
+            local d : word `r' of `dists'
+            display as text %-6.0f `r' " " as result %-28s `"`u'"' " " %12.4f `d'
+        }
+        display as text "{hline 48}"
         display as text "support: twin `k' is at distance " as result %6.3f `kth' ///
             as text "; the median candidate is at " as result %6.3f `med' _c
         if `kth' > `med' display as text " (the shortlist reaches past the typical candidate)"
         else display
-    }
-
-    * ---- balance on the covariates ---------------------------------------------
-    tempname B
-    local nb = 0
-    local bnames ""
-    foreach v in `covs' `pretrend' {
-        local ++nb
-        quietly summarize `v' if `id_str' == `"`treatval'"' & `touse', meanonly
-        local tv = r(mean)
-        quietly summarize `v' if `twinrank' >= 1 & `twinrank' < ., meanonly
-        local tw = r(mean)
-        quietly summarize `v' if `touse'
-        local pm = r(mean)
-        local sd = r(sd)
-        matrix `B' = nullmat(`B') \ (`tv', `tw', `pm', cond(`sd' > 0 & `sd' < ., (`tw' - `tv') / `sd', .))
-        local bnames `bnames' `v'
-    }
-    matrix rownames `B' = `bnames'
-    matrix colnames `B' = treated twins sample stddiff
-    tempname maxsmd
-    mata: st_numscalar("`maxsmd'", max(abs(editmissing(st_matrix("`B'")[., 4], 0))))
-    if "`balance'" != "" & `showtab' {
-        display as text ""
-        display as text "Balance: standardized difference = (twin mean - treated) / sample SD"
-        display as text "{hline 64}"
-        display as text %-20s "covariate" %11s "treated" %11s "twins" %11s "sample" %10s "std diff"
-        display as text "{hline 64}"
-        forvalues i = 1/`nb' {
-            local v : word `i' of `bnames'
-            display as text %-20s abbrev("`v'", 20) as result %11.3g `B'[`i', 1] %11.3g `B'[`i', 2] %11.3g `B'[`i', 3] %10.2f `B'[`i', 4]
-        }
-        display as text "{hline 64}"
-        display as text "largest |std diff| = " as result %5.2f `maxsmd' _c
-        if `maxsmd' > 0.25 display as text "  (above 0.25: the twins do not match on every covariate)"
-        else display
-    }
-
-    * ---- stability: drop one covariate at a time and re-pick -------------------
-    tempname S
-    local ns = 0
-    local snames ""
-    local ncov : word count `covs'
-    if "`stability'" != "" {
-        local base `"`tm_twinlist'"'
-        local tries ""
-        if `ncov' >= 2 {
-            foreach v of local covs {
-                local tries `"`tries' "-`v'""'
-            }
-        }
-        if "`pretrend'" != "" & `ncov' >= 1 {
-            local tries `"`tries' "covariates only" "pre-trend only""'
-        }
-        foreach t of local tries {
-            if substr("`t'", 1, 1) == "-" {
-                local drop = substr("`t'", 2, .)
-                local c2 : list covs - drop
-                local p2 `pretrend'
-            }
-            else if "`t'" == "covariates only" {
-                local c2 `covs'
-                local p2 ""
+        display as text "units: `ptext'"
+        while `"`ctext'"' != "" {
+            local p = strpos(`"`ctext'"', " || ")
+            if `p' == 0 {
+                local one `"`ctext'"'
+                local ctext ""
             }
             else {
-                local c2 ""
-                local p2 `pretrend'
+                local one = substr(`"`ctext'"', 1, `p' - 1)
+                local ctext = substr(`"`ctext'"', `p' + 4, .)
             }
-            local p2opt ""
-            if "`p2'" != "" local p2opt pretrend(`p2') `growth' preweight(`preweight')
-            local sopt ""
-            if "`strata'" != "" local sopt strata(`strata')
-            capture quietly peermatch `c2' if `touse', id(`id_str') treated(`treatval') ntwins(`ntwins') ///
-                `standardize' `sopt' caliper(`caliper') `p2opt' nodisplay
-            if _rc continue
-            local ++ns
-            local cur `"`r(twins)'"'
-            local inter : list base & cur
-            local union : list base | cur
-            matrix `S' = nullmat(`S') \ (r(k), `: word count `inter'', `: word count `inter'' / max(`: word count `union'', 1))
-            local snames `"`snames' "`t'""'
+            display as text "check: " as result `"`one'"'
         }
-        if `ns' > 0 {
-            matrix colnames `S' = twins shared overlap
-            if `showtab' {
+        if "`balance'" != "" & `haveB' {
+            local nb = rowsof(`B')
+            local bn : rownames `B'
+            display as text ""
+            display as text "Balance: standardized difference = (twin mean - treated) / sample SD"
+            display as text "{hline 64}"
+            display as text %-20s "covariate" %11s "treated" %11s "twins" %11s "sample" %10s "std diff"
+            display as text "{hline 64}"
+            forvalues i = 1/`nb' {
+                local v : word `i' of `bn'
+                display as text %-20s abbrev("`v'", 20) as result %11.3g `B'[`i', 1] %11.3g `B'[`i', 2] %11.3g `B'[`i', 3] %10.2f `B'[`i', 4]
+            }
+            display as text "{hline 64}"
+            display as text "largest |std diff| = " as result %5.2f `maxsmd' _c
+            if `maxsmd' > 0.25 display as text "  (above 0.25: the twins do not match on every covariate)"
+            else display
+        }
+        if "`stability'" != "" {
+            if `ns' > 0 {
                 display as text ""
                 display as text "Stability: re-pick with one ingredient removed (overlap = Jaccard index with the base shortlist)"
                 display as text "{hline 56}"
@@ -266,119 +283,78 @@ program define peermatch, rclass
                 }
                 display as text "{hline 56}"
             }
+            else display as text "stability: needs at least two covariates, or covariates plus pretrend()"
         }
-        else if `showtab' display as text "stability: needs at least two covariates, or covariates plus pretrend()"
     }
 
-    * ---- ledger file: the shortlist with what produced it -----------------------
+    * ---- generate(): distance for every candidate, 0 for the treated unit ------
+    if "`generate'" != "" {
+        quietly gen double `generate' = `gp'_dist
+        quietly replace `generate' = 0 if `gp'_status == 1
+        if `panel' {
+            tempvar gm
+            quietly bysort `id': egen double `gm' = max(`generate')
+            quietly replace `generate' = `gm' if `gp'_status < .
+        }
+        if "`standardize'" != "" label variable `generate' "Euclidean distance (z-scored covariates) to `treatval'"
+        else label variable `generate' "Mahalanobis distance to `treatval'"
+        if "`pretrend'" != "" | `panel' label variable `generate' "Distance (covariates and pre-trend) to `treatval'"
+        if "`display'" == "" display as text `"distance to "`treatval'" stored in {bf:`generate'}"'
+    }
+
+    * ---- ledger file: the shortlist with what produced it ------------------------
     if `"`saving'"' != "" {
-        _tm_save `covs' `pretrend', saving(`saving') id(`id') idstr(`id_str') rank(`twinrank') ///
-            treated(`treatval') metric(`=cond(`usestd', "standardized", "mahalanobis")') ///
-            strata(`strata') caliper(`caliper') touse(`touse') showtab(`showtab')
+        tempvar twinrank
+        quietly gen int `twinrank' = `gp'_rank if `first'
+        quietly replace `twinrank' = 0 if `gp'_status == 1 & `first'
+        _tm_save `covs' `pretrend', saving(`saving') id(`id') rank(`twinrank') ///
+            treated(`treatval') metric(`metric') strata(`strata') caliper(`caliper') ///
+            showtab(`=("`display'" == "")')
     }
+    capture drop `gp'_*
 
-    * ---- stored results --------------------------------------------------------
-    return scalar N        = `nobs'
+    * ---- stored results (the names of 0.2.1, plus peerpick's report) ----------
+    return scalar N        = `N'
     return scalar N_pool   = `npool'
     return scalar k        = `k'
     return scalar kth_dist = `kth'
     return scalar median_dist = `med'
     return scalar max_stddiff = `maxsmd'
     if `caliper' > 0 return scalar caliper = `caliper'
-    return local  metric  = cond(`usestd', "standardized", "mahalanobis")
+    return local  metric  "`metric'"
     return local  treated `"`treatval'"'
     return local  covariates "`covs'"
     return local  pretrend "`pretrend'"
     return local  strata  "`strata'"
-    return local  dists   "`tm_distlist'"
-    return local  twins   `"`tm_twinlist'"'
-    return matrix balance = `B'
+    return local  dists   "`dists'"
+    return local  twins   `"`twins'"'
+    return local  prune_text `"`ptext'"'
+    return local  checks  "`checks'"
+    return local  checks_text `"`ctext0'"'
+    if `haveB' return matrix balance = `B'
+    return matrix status = `ST'
+    return matrix prune  = `PR'
     if `ns' > 0 return matrix stability = `S'
+    if `panel' {
+        return local window "`w0' `w1'"
+        return local outcome "`outcome'"
+    }
 end
 
 
-* ---- panel form: wide pre-period file in a frame, then the main command ------
-program define _tm_panel, rclass
-    version 16.0
-    syntax [varlist(default=none numeric)] [if] [in], id(varname) treated(string) ///
-        ntwins(integer) time(varname) outcome(varname) window(numlist) ///
-        [generate(name) standardize strata(varlist) caliper(real -1) growth ///
-         preweight(real 1) balance stability saving(string asis) nodisplay]
-    local covs `varlist'
-    tokenize `window'
-    local w0 `1'
-    local w1 `2'
-    marksample touse, novarlist
-    markout `touse' `time' `outcome'
-    quietly replace `touse' = 0 if !inrange(`time', `w0', `w1')
-    tempvar dup
-    quietly bysort `touse' `id' `time': gen byte `dup' = (_N > 1) if `touse'
-    quietly count if `dup' == 1
-    if r(N) > 0 {
-        display as error "`id' and `time' do not uniquely identify observations in the window"
-        exit 459
-    }
-    if "`generate'" != "" confirm new variable `generate'
-
-    tempname fr
-    tempvar ord
-    quietly gen long `ord' = _n
-    frame put `id' `time' `outcome' `covs' `strata' if `touse', into(`fr')
-    frame `fr' {
-        * covariates and strata at the last period of the window
-        sort `id' `time'
-        foreach v in `covs' `strata' {
-            quietly by `id': replace `v' = `v'[_N]
-        }
-        quietly reshape wide `outcome', i(`id' `covs' `strata') j(`time')
-        local ycols ""
-        forvalues t = `w0'/`w1' {
-            capture confirm variable `outcome'`t'
-            if _rc {
-                display as error "no observations at `time' == `t'; every period in window() must be present"
-                exit 2000
-            }
-            local ycols `ycols' `outcome'`t'
-        }
-        local pass ""
-        if "`generate'" != "" local pass `pass' generate(`generate')
-        if "`strata'" != ""   local pass `pass' strata(`strata')
-        if `"`saving'"' != "" local pass `"`pass' saving(`saving')"'
-        peermatch `covs', id(`id') treated(`treated') ntwins(`ntwins') `standardize' ///
-            caliper(`caliper') pretrend(`ycols') `growth' preweight(`preweight') ///
-            `balance' `stability' `nodisplay' `pass'
-        return add
-        if "`generate'" != "" {
-            quietly keep `id' `generate'
-        }
-    }
-    if "`generate'" != "" {
-        tempvar lnk
-        quietly frlink m:1 `id', frame(`fr') generate(`lnk')
-        quietly frget `generate' = `generate', from(`lnk')
-        label variable `generate' "Distance to `treated' (window `w0'-`w1')"
-    }
-    frame drop `fr'
-    sort `ord'
-    return local window "`w0' `w1'"
-    return local outcome "`outcome'"
-end
-
-
-* ---- ledger file -----------------------------------------------------------------
+* ---- ledger file (the 0.2.1 layout) -------------------------------------------
 program define _tm_save
     version 16.0
-    syntax [varlist(default=none)], saving(string asis) id(varname) idstr(varname) rank(varname) ///
-        treated(string) metric(string) touse(varname) showtab(integer) [strata(string) caliper(real -1)]
+    syntax [varlist(default=none)], saving(string asis) id(varname) rank(varname) ///
+        treated(string) metric(string) showtab(integer) [strata(string) caliper(real -1)]
     gettoken fname sopts : saving, parse(",")
     local fname = strtrim(`"`fname'"')
     local replace = (strpos(lower(`"`sopts'"'), "replace") > 0)
     local ext = lower(substr(`"`fname'"', -4, .))
     if "`ext'" != ".csv" & "`ext'" != ".dta" local fname `"`fname'.dta"'
     preserve
-    quietly keep if (`rank' < . & `touse') | `idstr' == `"`treated'"'
+    quietly keep if `rank' < .
     quietly keep `id' `rank' `varlist' `strata'
-    quietly replace `rank' = 0 if `rank' == .
     rename `rank' twin_rank
     label variable twin_rank "0 = treated unit; 1 = nearest twin"
     quietly gen str80 tm_treated = `"`treated'"'
@@ -400,181 +376,4 @@ program define _tm_save
     }
     restore
     if `showtab' display as text `"shortlist written to {bf:`fname'}"'
-end
-
-
-version 16.0
-mata:
-void tm_findtwins(string scalar covlist, string scalar prelist, string scalar idvar,
-                  string scalar treatval, real scalar k,
-                  string scalar touse, string scalar cand, string scalar genvar,
-                  string scalar rankvar, real scalar usestd, real scalar growth,
-                  real scalar preweight, real scalar caliper, real scalar showtab)
-{
-    real matrix    X, P, results, covX, W
-    real rowvector x_t, mu, sd, p_t
-    real colvector dists, dpre, isc, ranks, idxv
-    real scalar    i, j, n, p, q, treat_idx, idx, ndrop, kk, cutoff
-    string matrix  ID
-    string rowvector vnames
-    string scalar  twinlist, distlist, dropped
-
-    ID = st_sdata(., idvar, touse)
-    isc = st_data(., cand, touse)
-    n  = rows(ID)
-    idxv = selectindex(st_data(., touse) :== 1)
-
-    // locate the treated unit (uniqueness verified by the caller)
-    treat_idx = 0
-    for (i=1; i<=n; i++) {
-        if (ID[i,1] == treatval) {
-            treat_idx = i
-            break
-        }
-    }
-    if (treat_idx == 0) {
-        errprintf("treated unit '%s' not found\n", treatval)
-        exit(111)
-    }
-
-    // ---- covariate block ---------------------------------------------------
-    dists = J(n, 1, 0)
-    p = 0
-    if (covlist != "") {
-        X = st_data(., covlist, touse)
-        p = cols(X)
-        vnames = tokens(covlist)
-        if (usestd) {
-            mu = mean(X)
-            sd = sqrt(diagonal(variance(X)))'
-            dropped = ""
-            ndrop   = 0
-            for (j=1; j<=p; j++) {
-                if (sd[j] <= 0 | missing(sd[j])) {
-                    sd[j]   = 1
-                    X[.,j]  = J(n, 1, mu[j])
-                    dropped = dropped + " " + vnames[j]
-                    ndrop++
-                }
-            }
-            if (ndrop > 0 & showtab) {
-                printf("{txt}note: constant covariate(s) carry no distance information ")
-                printf("and were dropped:{res}%s\n", dropped)
-            }
-            if (ndrop == p & prelist == "") {
-                errprintf("all covariates are constant; distances are undefined\n")
-                exit(198)
-            }
-            X = (X :- mu) :/ sd
-            W = I(p)
-        }
-        else {
-            covX = variance(X)
-            W    = invsym(covX)
-            dropped = ""
-            ndrop   = 0
-            for (j=1; j<=p; j++) {
-                if (W[j,j] == 0) {
-                    dropped = dropped + " " + vnames[j]
-                    ndrop++
-                }
-            }
-            if (ndrop == p & prelist == "") {
-                errprintf("covariance matrix has rank 0; distances are undefined\n")
-                exit(506)
-            }
-            if (ndrop > 0 & showtab) {
-                printf("{txt}note: covariance matrix is singular; {cmd:invsym()} dropped ")
-                printf("collinear covariate(s):{res}%s\n", dropped)
-                printf("{txt}      distances use the remaining %s linearly independent covariate(s)\n",
-                       strofreal(p - ndrop))
-            }
-        }
-        x_t = X[treat_idx, .]
-        for (i=1; i<=n; i++) {
-            dists[i] = (X[i,.] - x_t) * W * (X[i,.] - x_t)'
-        }
-    }
-
-    // ---- pre-trend block: z-score each period, Euclidean, added in quadrature
-    if (prelist != "") {
-        P = st_data(., prelist, touse)
-        q = cols(P)
-        if (growth) P = P :- P[., 1]
-        mu = mean(P)
-        sd = sqrt(diagonal(variance(P)))'
-        for (j=1; j<=q; j++) if (sd[j] <= 0 | missing(sd[j])) sd[j] = 1
-        P = (P :- mu) :/ sd
-        p_t = P[treat_idx, .]
-        dpre = rowsum((P :- p_t) :^ 2)
-        dists = dists + preweight * dpre
-    }
-    dists = sqrt(dists)
-
-    // optionally store every unit's distance back into the dataset
-    if (genvar != "") st_store(., genvar, touse, dists)
-
-    // rank candidates: sort by distance, break ties by original order
-    results = dists, (1::n)
-    results = select(results, (results[.,2] :!= treat_idx) :& (isc :== 1))
-    results = sort(results, (1,2))
-
-    // caliper: keep only the twins within it
-    kk = k
-    if (caliper > 0) {
-        cutoff = 0
-        for (i=1; i<=rows(results); i++) if (results[i,1] <= caliper) cutoff = i
-        if (cutoff < kk) kk = cutoff
-    }
-    st_local("tm_k", strofreal(kk))
-    st_local("tm_nearest", strofreal(results[1,1], "%9.4f"))
-    st_local("tm_kth", strofreal(kk > 0 ? results[kk,1] : ., "%21.0g"))
-    st_local("tm_median", strofreal(rows(results) > 0 ? mm_median_tm(results[.,1]) : ., "%21.0g"))
-    if (kk == 0) {
-        st_local("tm_twinlist", "")
-        st_local("tm_distlist", "")
-        return
-    }
-
-    // twin ranks back to the dataset (treated unit = 0)
-    ranks = J(n, 1, .)
-    ranks[treat_idx] = 0
-    for (i=1; i<=kk; i++) ranks[results[i,2]] = i
-    st_store(idxv, rankvar, ranks)
-
-    if (showtab) {
-        printf("\n{txt}Policy twins for {res}%s{txt} (metric: %s%s, %s comparison units)\n",
-               treatval, (usestd ? "Euclidean on z-scores" : "Mahalanobis"),
-               (prelist != "" ? " + pre-trend path" : ""),
-               strofreal(rows(results)))
-        printf("{txt}{hline 48}\n")
-        printf("{txt}%-6s %-28s %12s\n", "Rank", "Unit", "Distance")
-        printf("{txt}{hline 48}\n")
-    }
-    twinlist = ""
-    distlist = ""
-    for (i=1; i<=kk; i++) {
-        idx = results[i,2]
-        if (showtab) printf("{txt}%-6.0f {res}%-28s %12.4f\n", i, ID[idx,1], results[i,1])
-        twinlist = twinlist + (i > 1 ? " " : "") +
-                   "`" + char(34) + ID[idx,1] + char(34) + "'"
-        distlist = distlist + (i > 1 ? " " : "") +
-                   strofreal(results[i,1], "%12.0g")
-    }
-    if (showtab) printf("{txt}{hline 48}\n")
-
-    st_local("tm_twinlist", twinlist)
-    st_local("tm_distlist", distlist)
-}
-
-real scalar mm_median_tm(real colvector v)
-{
-    real colvector s
-    real scalar n
-    s = sort(v, 1)
-    n = rows(s)
-    if (n == 0) return(.)
-    if (mod(n, 2) == 1) return(s[(n + 1) / 2])
-    return((s[n / 2] + s[n / 2 + 1]) / 2)
-}
 end

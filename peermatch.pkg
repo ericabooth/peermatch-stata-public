@@ -17,12 +17,13 @@ d writes the shortlist as a ledger file.  Twin ids and
 d distances are returned in r().  It selects and describes;
 d it does not weight twins or estimate effects, so it pairs
 d with synth, scpi, sdid, and the DiD commands.  Deterministic.
-d Requires Stata 16.0 or newer.  No dependencies.
+d Since 0.3.0 it runs through peerpick (same author), which must
+d be installed.  Requires Stata 16.0 or newer.
 d
 d Author: Eric A. Booth, Sr Researcher, Texas 2036
 d Support: eric.a.booth@gmail.com
 d
-d Distribution-Date: 20261114
+d Distribution-Date: 20261220
 d
 f peermatch.ado
 f peermatch.sthlp

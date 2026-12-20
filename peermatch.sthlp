@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 0.2.1  2026-11-14}{...}
+{* *! version 0.3.0  2026-12-20}{...}
 {vieweralsosee "[R] teffects nnmatch" "help teffects nnmatch"}{...}
 {vieweralsosee "[MV] cluster kmeans" "help cluster kmeans"}{...}
 {vieweralsosee "[D] frames" "help frames"}{...}
@@ -72,8 +72,9 @@ covariate, strata value, or id are excluded.{p_end}
 unit on a set of covariates, its "policy twins."  It computes the
 Mahalanobis distance from every candidate to the treated unit, ranks the
 candidates from nearest to farthest, and reports the {cmd:ntwins()}
-closest.  Ties are broken by data order, so results are exactly reproducible
-without a seed.
+closest.  Candidates tied at the same distance are taken in order of
+{it:id}, so results are exactly reproducible without a seed and do not
+depend on how the data are sorted.
 
 {pstd}
 The command is a small-{it:N} comparison-group helper for program evaluation:
@@ -83,6 +84,25 @@ trajectories can be compared.  Version 0.2 adds the pieces a reviewer asks
 for next: a stratum and a caliper to say who may be a twin at all, matching
 on the outcome's path before the policy, a balance table, a stability check,
 and a ledger file that records the shortlist and the choices behind it.
+
+{pstd}
+Since version 0.3.0, {cmd:peermatch} runs through {cmd:peerpick} (same
+author), which must be installed:{p_end}
+
+{phang2}{cmd:. net install peerpick, from("https://raw.githubusercontent.com/ericabooth/peerpick-stata-public/main/") replace}{p_end}
+
+{pstd}
+The syntax, the twins, their distances, and the stored results are the same
+as in 0.2.1 (a frozen copy of 0.2.1 is compared against 0.3.0 in
+{cmd:tests/test_compat_021.do}).  From {cmd:peerpick} it gains a {bf:units}
+line that counts every unit by what happened to it (twin, candidate not
+picked, outside the stratum, missing values, beyond the caliper), {bf:check}
+lines for a treated unit outside the candidates' range or a twin set that
+reaches past the typical candidate, and the {cmd:r(status)} and
+{cmd:r(prune)} count matrices.  To prune small units or outliers, or to
+write a one-row-per-unit ledger with each unit's status and reason, call
+{cmd:peerpick} directly with {cmd:path()} or {cmd:method(trajectory)} and
+{cmd:prune()} and {cmd:ledger()}.
 
 {pstd}
 It selects and describes.  It does not weight the twins, estimate effects,
@@ -240,6 +260,13 @@ match; a large one shows that the pool contains no close match on that
 variable, and the sign shows which way the twins differ.  The command flags the largest
 absolute value when it exceeds 0.25.
 
+{pstd}
+The {bf:units} line counts every unit in the estimation sample by what
+happened to it, and each {bf:check} line reports one condition a reader
+should know about, such as a treated unit outside every candidate's range
+on a covariate (any comparison on it extrapolates) or a constant or
+collinear covariate (named, and dropped from the metric).
+
 
 {marker remarks}{...}
 {title:Remarks}
@@ -349,10 +376,14 @@ synthetic-control or difference-in-differences command.
 {synopt :{cmd:r(metric)}}{cmd:mahalanobis} or {cmd:standardized}{p_end}
 {synopt :{cmd:r(covariates)}}, {cmd:r(pretrend)}, {cmd:r(strata)}: the variables used{p_end}
 {synopt :{cmd:r(outcome)}}, {cmd:r(window)}: the panel outcome and window, in the panel form{p_end}
+{synopt :{cmd:r(prune_text)}}the {bf:units} line: counts by status{p_end}
+{synopt :{cmd:r(checks)}}, {cmd:r(checks_text)}: keywords of the checks that fired, and one sentence per check separated by " || "{p_end}
 
 {p2col 5 18 22 2: Matrices}{p_end}
 {synopt :{cmd:r(balance)}}rows = covariates and path columns; columns treated, twins, sample, stddiff{p_end}
 {synopt :{cmd:r(stability)}}rows = each removed covariate or block; columns twins, shared, overlap (with {cmd:stability}){p_end}
+{synopt :{cmd:r(status)}}units by status code (see {help peerpick##pruning:peerpick}), 11 x 1{p_end}
+{synopt :{cmd:r(prune)}}units dropped by rule (missing, size, flag, outlier, distance), 5 x 1{p_end}
 {p2colreset}{...}
 
 
