@@ -86,8 +86,12 @@ on the outcome's path before the policy, a balance table, a stability check,
 and a ledger file that records the shortlist and the choices behind it.
 
 {pstd}
-Since version 0.3.0, {cmd:peermatch} runs through {cmd:peerpick} (same
-author), which must be installed:{p_end}
+{bf:peermatch is now part of peerpick.}  Since version 0.3.0,
+{cmd:peermatch} runs through {cmd:peerpick} (same author), which must be
+installed.  It keeps working for existing do-files, and every call prints the
+equivalent {cmd:peerpick} call (also in {cmd:r(peerpick_cmd)}).  New work
+should use {cmd:peerpick} directly; {cmd:peermatch} gets no new features and
+will not be submitted to SSC.  Install {cmd:peerpick} with:{p_end}
 
 {phang2}{cmd:. net install peerpick, from("https://raw.githubusercontent.com/ericabooth/peerpick-stata-public/main/") replace}{p_end}
 
@@ -376,6 +380,7 @@ synthetic-control or difference-in-differences command.
 {synopt :{cmd:r(metric)}}{cmd:mahalanobis} or {cmd:standardized}{p_end}
 {synopt :{cmd:r(covariates)}}, {cmd:r(pretrend)}, {cmd:r(strata)}: the variables used{p_end}
 {synopt :{cmd:r(outcome)}}, {cmd:r(window)}: the panel outcome and window, in the panel form{p_end}
+{synopt :{cmd:r(peerpick_cmd)}}the equivalent {cmd:peerpick} call{p_end}
 {synopt :{cmd:r(prune_text)}}the {bf:units} line: counts by status{p_end}
 {synopt :{cmd:r(checks)}}, {cmd:r(checks_text)}: keywords of the checks that fired, and one sentence per check separated by " || "{p_end}
 

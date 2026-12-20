@@ -2,6 +2,11 @@
 
 Policy-twin selection by Mahalanobis distance, for Stata 16.0+.
 
+> **peermatch is now part of peerpick.** It keeps working for existing
+> do-files and prints the equivalent `peerpick` call each time (also in
+> `r(peerpick_cmd)`). New work should use `peerpick`; `peermatch` gets no new
+> features and will not go to SSC.
+
 Since 0.3.0, `peermatch` runs through
 [`peerpick`](https://github.com/ericabooth/peerpick-stata-public) (same
 author), which must be installed. The syntax, the twins, their distances,
@@ -215,8 +220,9 @@ tables. Run it from the repository folder:
 ## Changelog
 
 - 0.3.0 (2026-12-20): `peermatch` now runs through `peerpick` 0.2.0, which
-  must be installed. Same syntax, twins, distances, error codes, and stored
-  results. New: the output's `units` and `check` lines; `r(prune_text)`,
+  must be installed, and prints the equivalent `peerpick` call
+  (`r(peerpick_cmd)`); it is in maintenance mode. Same syntax, twins,
+  distances, error codes, and stored results. New: the output's `units` and `check` lines; `r(prune_text)`,
   `r(checks)`, `r(checks_text)`, `r(status)`, and `r(prune)`. Candidates tied
   at the same distance are now taken in id order (0.2.1 used data order).
   The ledger's `tm_date` column now holds the whole date (0.2.1 kept ten

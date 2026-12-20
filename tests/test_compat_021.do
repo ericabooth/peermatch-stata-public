@@ -65,6 +65,18 @@ program define _cmp
         local b : word `i' of `d1'
         assert reldif(`a', `b') < 1e-7
     }
+    * the peerpick call that peermatch prints gives the same twins in order
+    local pc `"`r(peerpick_cmd)'"'
+    tempvar keep
+    quietly `pc' replace nodisplay generate(_cx)
+    local pk `"`r(peers)'"'
+    quietly drop _cx_*
+    forvalues i = 1/`k0' {
+        local a : word `i' of `t1'
+        local b : word `i' of `pk'
+        assert `"`a'"' == `"`b'"'
+    }
+    assert `: word count `pk'' == `k0'
     di as txt `"  match: `covs', `opts' -> `t1'"'
 end
 

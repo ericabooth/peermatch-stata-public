@@ -146,10 +146,14 @@ program define peermatch, rclass
     tempvar g
     local gp = substr("`g'", 1, 20)
     local oldlast `"$PEERPICK_last"'
+    local oldsv   `"$PEERPICK_sigvars"'
+    local oldsig  `"$PEERPICK_sig"'
     capture noisily peerpick `covs' `if' `in', `opts' generate(`gp')
     local rc = _rc
     if `rc' {
         global PEERPICK_last `"`oldlast'"'
+        global PEERPICK_sigvars `"`oldsv'"'
+        global PEERPICK_sig `"`oldsig'"'
         capture drop `gp'_*
         exit `rc'
     }
@@ -171,31 +175,6 @@ program define peermatch, rclass
     matrix `ST' = r(status)
     matrix `PR' = r(prune)
     if `haveB' matrix colnames `B' = treated twins sample stddiff
-    if `panel' {
-        * 0.2.1 listed the outcome at every window period in the balance
-        * table (rows outcome####); peerpick's trajectory table holds the
-        * covariates only, so add those rows here the same way
-        tempname BP
-        local bpn ""
-        forvalues t = `w0'/`w1' {
-            local insamp `"`time' == `t' & `gp'_status < . & !inrange(`gp'_status, 5, 8)"'
-            quietly summarize `outcome' if `id_str' == `"`treatval'"' & `insamp', meanonly
-            local tv = r(mean)
-            quietly summarize `outcome' if `gp'_peer == 1 & `insamp', meanonly
-            local tw = r(mean)
-            quietly summarize `outcome' if `insamp'
-            local pm = r(mean)
-            local sd = r(sd)
-            matrix `BP' = nullmat(`BP') \ (`tv', `tw', `pm', cond(`sd' > 0 & `sd' < ., (`tw' - `tv') / `sd', .))
-            local bpn `bpn' `outcome'`t'
-        }
-        matrix rownames `BP' = `bpn'
-        matrix colnames `BP' = treated twins sample stddiff
-        if `haveB' matrix `B' = `B' \ `BP'
-        else matrix `B' = `BP'
-        local haveB 1
-        mata: st_local("maxsmd", strofreal(max(abs(editmissing(st_matrix("`B'")[., 4], 0))), "%21.0g"))
-    }
     if `k' < `ntwins' & `caliper' > 0 & "`display'" == "" {
         display as text "note: caliper(`caliper') leaves `k' of the `ntwins' twins requested"
     }
@@ -245,9 +224,27 @@ program define peermatch, rclass
         }
     }
     global PEERPICK_last `"`oldlast'"'
+    global PEERPICK_sigvars `"`oldsv'"'
+    global PEERPICK_sig `"`oldsig'"'
 
     * ---- display ---------------------------------------------------------------
+    * the same call in peerpick, which is where new work should go
+    local pp `"peerpick `covs'"'
+    if `"`if'`in'"' != "" local pp `"`pp' `if' `in'"'
+    local pp `"`pp', id(`id') focal(`"`treatval'"') k(`ntwins')"'
+    if "`standardize'" != "" local pp `"`pp' distance(euclidean)"'
+    if "`strata'" != ""      local pp `"`pp' strata(`strata')"'
+    if `caliper' > 0         local pp `"`pp' caliper(`caliper')"'
+    if `panel'               local pp `"`pp' method(trajectory) time(`time') outcome(`outcome') pre(`w0' `w1')"'
+    else if "`pretrend'" != "" local pp `"`pp' path(`pretrend')"'
+    if ("`pretrend'" != "" | `panel') & `preweight' != 1 local pp `"`pp' pathweight(`preweight')"'
+    if "`growth'" != ""      local pp `"`pp' growth"'
     if "`display'" == "" {
+        display as text ""
+        display as text "note: peermatch now runs through peerpick; new work should use peerpick directly."
+        display as text "  the same twins: " as result `"`pp'"'
+        if "`stability'" != "" display as text "  then:           " as result "peerpick stability"
+        if `"`saving'"' != "" display as text "  peerpick's ledger() writes every unit with its status and reason"
         display as text ""
         display as text "Policy twins for " as result `"`treatval'"' as text " (metric: " ///
             cond("`standardize'" != "", "Euclidean on z-scores", "Mahalanobis") ///
@@ -346,6 +343,7 @@ program define peermatch, rclass
     return scalar median_dist = `med'
     return scalar max_stddiff = `maxsmd'
     if `caliper' > 0 return scalar caliper = `caliper'
+    return local  peerpick_cmd `"`pp'"'
     return local  metric  "`metric'"
     return local  treated `"`treatval'"'
     return local  covariates "`covs'"
