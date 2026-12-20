@@ -15,17 +15,51 @@ which peerpick
 program define _cmp
     * _cmp "covs" "options": run both versions and compare twins and distances
     args covs opts
-    quietly peermatch021 `covs', `opts' nodisplay
+    tempname B0 B1 S0 S1
+    quietly peermatch021 `covs', `opts' balance stability nodisplay
     local t0 `"`r(twins)'"'
     local d0 "`r(dists)'"
     local k0 = r(k)
     local n0 = r(N_pool)
-    quietly peermatch `covs', `opts' nodisplay
+    local N0 = r(N)
+    local kd0 = r(kth_dist)
+    local md0 = r(median_dist)
+    matrix `B0' = r(balance)
+    local ms0 = r(max_stddiff)
+    local hs0 = 0
+    capture confirm matrix r(stability)
+    if !_rc {
+        matrix `S0' = r(stability)
+        local hs0 = 1
+    }
+    quietly peermatch `covs', `opts' balance stability nodisplay
     local t1 `"`r(twins)'"'
     local d1 "`r(dists)'"
+    matrix `B1' = r(balance)
+    assert reldif(r(max_stddiff), `ms0') < 1e-7
+    local hs1 = 0
+    capture confirm matrix r(stability)
+    if !_rc {
+        matrix `S1' = r(stability)
+        local hs1 = 1
+    }
+    assert `hs1' == `hs0'
+    if `hs0' {
+        assert "`: rownames `S1''" == "`: rownames `S0''"
+        assert "`: colnames `S1''" == "`: colnames `S0''"
+        assert mreldif(`S1', `S0') < 1e-7
+    }
     assert r(k) == `k0'
     assert r(N_pool) == `n0'
+    assert r(N) == `N0'
+    assert reldif(r(kth_dist), `kd0') < 1e-7
+    assert reldif(r(median_dist), `md0') < 1e-7
     assert `"`t1'"' == `"`t0'"'
+    * the balance table: same rows, same names, same numbers
+    assert rowsof(`B1') == rowsof(`B0') & colsof(`B1') == colsof(`B0')
+    assert "`: rownames `B1''" == "`: rownames `B0''"
+    assert "`: colnames `B1''" == "`: colnames `B0''"
+    assert mreldif(`B1', `B0') < 1e-7
     forvalues i = 1/`k0' {
         local a : word `i' of `d0'
         local b : word `i' of `d1'

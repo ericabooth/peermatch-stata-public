@@ -423,6 +423,8 @@ assert twin_rank[2] == 1 & make[2] == "Peugeot 604"
 assert tm_metric == "mahalanobis"
 assert tm_covariates == "mpg price weight"
 confirm variable mpg price weight tm_date
+* 0.3.0: the whole date, year included (0.2.1 kept only ten characters)
+assert tm_date == strtrim("`c(current_date)'")
 restore
 tempfile csvled
 peermatch mpg price weight, id(make) treated("Volvo 260") ntwins(2) saving(`csvled'.csv, replace) nodisplay

@@ -171,6 +171,31 @@ program define peermatch, rclass
     matrix `ST' = r(status)
     matrix `PR' = r(prune)
     if `haveB' matrix colnames `B' = treated twins sample stddiff
+    if `panel' {
+        * 0.2.1 listed the outcome at every window period in the balance
+        * table (rows outcome####); peerpick's trajectory table holds the
+        * covariates only, so add those rows here the same way
+        tempname BP
+        local bpn ""
+        forvalues t = `w0'/`w1' {
+            local insamp `"`time' == `t' & `gp'_status < . & !inrange(`gp'_status, 5, 8)"'
+            quietly summarize `outcome' if `id_str' == `"`treatval'"' & `insamp', meanonly
+            local tv = r(mean)
+            quietly summarize `outcome' if `gp'_peer == 1 & `insamp', meanonly
+            local tw = r(mean)
+            quietly summarize `outcome' if `insamp'
+            local pm = r(mean)
+            local sd = r(sd)
+            matrix `BP' = nullmat(`BP') \ (`tv', `tw', `pm', cond(`sd' > 0 & `sd' < ., (`tw' - `tv') / `sd', .))
+            local bpn `bpn' `outcome'`t'
+        }
+        matrix rownames `BP' = `bpn'
+        matrix colnames `BP' = treated twins sample stddiff
+        if `haveB' matrix `B' = `B' \ `BP'
+        else matrix `B' = `BP'
+        local haveB 1
+        mata: st_local("maxsmd", strofreal(max(abs(editmissing(st_matrix("`B'")[., 4], 0))), "%21.0g"))
+    }
     if `k' < `ntwins' & `caliper' > 0 & "`display'" == "" {
         display as text "note: caliper(`caliper') leaves `k' of the `ntwins' twins requested"
     }
@@ -362,7 +387,7 @@ program define _tm_save
     quietly gen str244 tm_covariates = "`varlist'"
     quietly gen str80 tm_strata = "`strata'"
     quietly gen double tm_caliper = cond(`caliper' > 0, `caliper', .)
-    quietly gen str10 tm_date = "`c(current_date)'"
+    quietly gen str11 tm_date = strtrim("`c(current_date)'")
     sort twin_rank
     if "`ext'" == ".csv" {
         if `replace' export delimited using `"`fname'"', replace

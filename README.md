@@ -208,7 +208,8 @@ on the adopath.
 `tests/test_compat_021.do` runs 16 calls (wide and long, strata, caliper,
 z-scores, growth, weighted paths, path only) through both 0.2.1, kept as
 `tests/fixtures/peermatch021.ado`, and 0.3.0, and asserts the same twins in
-the same order at the same distances. Run it from the repository folder:
+the same order at the same distances, with the same balance and stability
+tables. Run it from the repository folder:
 `do tests/test_compat_021.do`.
 
 ## Changelog
@@ -218,7 +219,11 @@ the same order at the same distances. Run it from the repository folder:
   results. New: the output's `units` and `check` lines; `r(prune_text)`,
   `r(checks)`, `r(checks_text)`, `r(status)`, and `r(prune)`. Candidates tied
   at the same distance are now taken in id order (0.2.1 used data order).
-  New test `tests/test_compat_021.do` against a frozen copy of 0.2.1.
+  The ledger's `tm_date` column now holds the whole date (0.2.1 kept ten
+  characters, so the last digit of the year was lost).
+  New test `tests/test_compat_021.do` against a frozen copy of 0.2.1: twins,
+  distances, balance tables, stability tables, and support numbers agree in
+  16 calls.
 - 0.2.1 (2026-11-14): new command and repository name; behaviour unchanged.
 - 0.2.0 (2026-11-14): `strata()`, `caliper()`, `pretrend()`, the panel form
   (`time()`, `outcome()`, `window()`, `growth`, `preweight()`), `balance`,
