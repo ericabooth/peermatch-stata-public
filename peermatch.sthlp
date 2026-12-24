@@ -1,5 +1,6 @@
 {smcl}
 {* *! version 0.3.0  2026-12-20}{...}
+{vieweralsosee "peerpick" "help peerpick"}{...}
 {vieweralsosee "[R] teffects nnmatch" "help teffects nnmatch"}{...}
 {vieweralsosee "[MV] cluster kmeans" "help cluster kmeans"}{...}
 {vieweralsosee "[D] frames" "help frames"}{...}
@@ -18,7 +19,7 @@
 {title:Title}
 
 {p2colset 5 18 20 2}{...}
-{p2col :{cmd:peermatch} {hline 2}}Policy-twin selection by Mahalanobis distance{p_end}
+{p2col :{cmd:peermatch} {hline 2}}Policy-twin selection by Mahalanobis distance (maintenance only; use {help peerpick} for new work){p_end}
 {p2colreset}{...}
 
 
@@ -44,7 +45,7 @@ covariate, strata value, or id are excluded.{p_end}
 {syntab :How many, which metric}
 {synopt :{cmd:ntwins(}{it:#}{cmd:)}}number of nearest twins to report; default is {cmd:ntwins(3)}{p_end}
 {synopt :{cmd:standardize}}Euclidean distance on z-scored covariates instead of the full Mahalanobis metric{p_end}
-{synopt :{cmd:generate(}{it:newvar}{cmd:)}}store every unit's distance to the treated unit{p_end}
+{synopt :{cmd:generate(}{it:newvar}{cmd:)}}store each candidate's distance to the treated unit{p_end}
 
 {syntab :The pool}
 {synopt :{cmd:strata(}{it:varlist}{cmd:)}}candidates must match the treated unit exactly on these variables{p_end}
@@ -80,7 +81,7 @@ depend on how the data are sorted.
 The command is a small-{it:N} comparison-group helper for program evaluation:
 when one district, county, campus, hospital, or firm adopts a policy, it
 selects the handful of untreated units against which before/after
-trajectories can be compared.  Version 0.2 adds the pieces a reviewer asks
+trajectories can be compared.  Version 0.2 added the pieces a reviewer asks
 for next: a stratum and a caliper to say who may be a twin at all, matching
 on the outcome's path before the policy, a balance table, a stability check,
 and a ledger file that records the shortlist and the choices behind it.
@@ -171,11 +172,12 @@ scales differ wildly and the correlation structure is noisy in small
 samples.{p_end}
 
 {phang}{cmd:generate(}{it:newvar}{cmd:)} creates a {cmd:double} variable
-containing each in-sample unit's distance to the treated unit (0 for the
-treated unit itself), including units outside the strata or caliper, which
-is useful for plotting the full distance distribution or for choosing a
-caliper.  In the panel form the distance is repeated on every row of the
-unit.  The variable is created only when the command succeeds.{p_end}
+containing each candidate's distance to the treated unit (0 for the treated
+unit itself), including candidates beyond the caliper, which is useful for
+plotting the full distance distribution or for choosing a caliper.  It is
+missing for units outside the treated unit's {cmd:strata()}.  In the panel
+form the distance is repeated on every row of the unit.  The variable is
+created only when the command succeeds.{p_end}
 
 {dlgtab:The pool}
 
@@ -208,11 +210,10 @@ Mahalanobis metric on them would be unstable.{p_end}
 
 {phang}{cmd:time(}{varname}{cmd:)}, {cmd:outcome(}{varname}{cmd:)}, and
 {cmd:window(}{it:first last}{cmd:)} do the same for a long panel: one row
-per unit and period.  The command builds the wide pre-policy file in a
-temporary frame, takes each covariate and stratum at the last period of the
-window, and matches on the outcome's path over the window.  Every period in
-the window must be present for the treated unit; candidates with a gap are
-dropped.  The three options go together.{p_end}
+per unit and period.  The command takes each covariate and stratum at the
+last period of the window and matches on the outcome's path over the window.
+Every period in the window must be present for the treated unit; candidates
+with a gap are dropped.  The three options go together.{p_end}
 
 {phang}{cmd:growth} matches on change since the first period of the path
 rather than on levels, so units that started at different levels but moved
@@ -241,9 +242,11 @@ determines which units are chosen.  The table is returned in {cmd:r(stability)}.
 shortlist as a ledger file: one row for the treated unit ({cmd:twin_rank}
 0) and one per twin, with the covariates and path columns, and with the
 treated id, metric, covariate list, strata, caliper, and date in columns
-{cmd:tm_*}.  A {cmd:.csv} extension writes CSV; anything else writes a
-{cmd:.dta} with a data label and a note.  This is the record to file with
-the project before the outcome data arrive.{p_end}
+{cmd:tm_*}.  In the panel form the covariate and strata values in the file are
+those of each unit's first period in the data, and there are no path columns.
+A {cmd:.csv} extension writes CSV; anything else writes a {cmd:.dta} with a
+data label and a note.  This is the record to file with the project before
+the outcome data arrive.{p_end}
 
 {phang}{cmd:nodisplay} suppresses all output; results are still returned and
 {cmd:generate()} still works.{p_end}
@@ -424,9 +427,10 @@ product.{p_end}
 matching: bins on each covariate rather than a distance); {cmd:ebalance}
 (entropy balancing: weights so the pool's means equal the treated unit's
 values); official {cmd:cluster kmeans} (typologies: every member of the
-treated unit's cluster).  {cmd:peerpick} (same author) offers these and
-others behind one syntax, with a specification curve and placebo checks, for
-benchmarking questions where the unit is not "treated" at all.{p_end}
+treated unit's cluster).  {cmd:peerpick} (same author), the command that
+{cmd:peermatch} runs through and the one to use for new work, offers these and
+other methods in one syntax, with a specification curve and placebo
+checks.{p_end}
 
 {phang}{bf:Balance after matching.}  Official {cmd:tebalance} after
 {cmd:teffects}; {cmd:pstest} after {cmd:psmatch2}.  The {cmd:balance} table

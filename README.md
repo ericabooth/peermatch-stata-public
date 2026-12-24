@@ -23,7 +23,7 @@ covariates, ranks the candidates from nearest to farthest, and reports the k
 closest "policy twins." Results are deterministic, with no seed and no
 randomness, so the same data always give the same twins.
 
-Version 0.2 adds what a reviewer asks for next, while leaving the defaults
+Version 0.2 added what a reviewer asks for next and left the defaults
 unchanged:
 
 - **The pool.** `strata()` requires an exact match on a few variables (a
@@ -50,7 +50,7 @@ those jobs once the twins are chosen.
 
 ```stata
 net install peerpick, from("https://raw.githubusercontent.com/ericabooth/peerpick-stata-public/main/") replace
-net install peermatch, from("https://raw.githubusercontent.com/ericabooth/peermatch-stata-public/main/") replace force
+net install peermatch, from("https://raw.githubusercontent.com/ericabooth/peermatch-stata-public/main/") replace
 help peermatch
 ```
 
@@ -96,8 +96,9 @@ peermatch [varlist] [if] [in], id(varname) treated(unit)
 - `ntwins(#)`: how many nearest twins to report (default 3).
 - `standardize`: Euclidean distance on z-scored covariates instead of the
   full Mahalanobis metric.
-- `generate(newvar)`: store each in-sample unit's distance to the treated
-  unit (0 for the treated unit itself).
+- `generate(newvar)`: store each candidate's distance to the treated unit (0
+  for the treated unit itself, missing for units outside the treated unit's
+  `strata()`).
 - `strata(varlist)`: candidates must match the treated unit exactly on these.
 - `caliper(#)`: drop candidates farther than this; `r(k)` records how many remain.
 - `pretrend(varlist)`: wide data, one column per pre-policy period of the
@@ -108,7 +109,7 @@ peermatch [varlist] [if] [in], id(varname) treated(unit)
 - `growth`: match on change since the first period; `preweight(#)`: weight on
   the path block (default 1).
 - `balance`, `stability`: print the balance table and the leave-one-covariate-out
-  check (both are always returned in `r()`).
+  check (`r(balance)` is always returned; `r(stability)` only with the option).
 - `saving(filename[, replace])`: write the shortlist and its provenance.
 - `nodisplay`: compute silently.
 
@@ -174,7 +175,11 @@ Jaccard index $|A \cap B| / |A \cup B|$, which is 1 for the same twins and
 | `r(dists)` | space-separated distances aligned with `r(twins)` |
 | `r(treated)`, `r(metric)`, `r(covariates)`, `r(pretrend)`, `r(strata)`, `r(outcome)`, `r(window)` | what was used |
 | `r(balance)` | covariates and path columns by (treated, twins, sample, stddiff) |
-| `r(stability)` | removed covariate or block by (twins, shared, overlap) |
+| `r(stability)` | removed covariate or block by (twins, shared, overlap), with the `stability` option |
+| `r(peerpick_cmd)` | the equivalent `peerpick` call |
+| `r(prune_text)` | the `units` line: counts by status |
+| `r(checks)`, `r(checks_text)` | keywords of the checks that fired; one sentence for each |
+| `r(status)`, `r(prune)` | units by status code; units dropped by rule |
 
 Extract individual twins with `local x : word # of `r(twins)'`.
 
@@ -193,10 +198,10 @@ jobs:
   and `teffects psmatch`; `psmatch2`; `kmatch`. `peermatch` is the
   one-treated-unit case with the shortlist, not the effect, as the product.
 - **Other ways to define "comparable":** `cem` (coarsened exact matching),
-  `ebalance` (entropy balancing), official `cluster kmeans` (typologies), and
-  `peerpick` (same author: these and other methods behind one syntax, with a
-  specification curve and placebo checks, for benchmarking questions where
-  the unit is not "treated" at all).
+  `ebalance` (entropy balancing), and official `cluster kmeans` (typologies).
+  `peerpick` (same author), the command that `peermatch` runs through and the
+  one to use for new work, offers these and other methods in one syntax, with
+  a specification curve and placebo checks.
 - **Balance after matching:** official `tebalance`; `pstest` after `psmatch2`.
 
 ## Testing
@@ -205,12 +210,13 @@ jobs:
 auto`, and a constructed panel) that exercises every documented option,
 verifies distances, balance, and the pre-trend metric against hand
 computations, confirms that the panel and wide forms agree, and checks the
-error codes. Run it in batch from any scratch directory and pass the package
-folder as the argument (`stata-mp -b do test_peermatch.do "<package folder>"`);
+error codes. Run it in batch from any scratch directory, with the package
+folder in the path and as the argument
+(`stata-mp -b do "<package folder>/test_peermatch.do" "<package folder>"`);
 with no argument it uses the current folder, or the `peermatch.ado` it finds
 on the adopath.
 
-`tests/test_compat_021.do` runs 16 calls (wide and long, strata, caliper,
+`tests/test_compat_021.do` runs 15 calls (wide and long, strata, caliper,
 z-scores, growth, weighted paths, path only) through both 0.2.1, kept as
 `tests/fixtures/peermatch021.ado`, and 0.3.0, and asserts the same twins in
 the same order at the same distances, with the same balance and stability
@@ -226,10 +232,11 @@ tables. Run it from the repository folder:
   `r(checks)`, `r(checks_text)`, `r(status)`, and `r(prune)`. Candidates tied
   at the same distance are now taken in id order (0.2.1 used data order).
   The ledger's `tm_date` column now holds the whole date (0.2.1 kept ten
-  characters, so the last digit of the year was lost).
+  characters, so the last digit of the year was lost). `generate()` is now
+  missing for units outside the treated unit's `strata()`.
   New test `tests/test_compat_021.do` against a frozen copy of 0.2.1: twins,
   distances, balance tables, stability tables, and support numbers agree in
-  16 calls.
+  15 calls.
 - 0.2.1 (2026-11-14): new command and repository name; behaviour unchanged.
 - 0.2.0 (2026-11-14): `strata()`, `caliper()`, `pretrend()`, the panel form
   (`time()`, `outcome()`, `window()`, `growth`, `preweight()`), `balance`,

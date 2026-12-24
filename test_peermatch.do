@@ -1,7 +1,7 @@
 * ==============================================================================
 * test_peermatch.do -- test battery for the peermatch package
 * Run from any scratch directory:
-*   stata-mp -b do test_peermatch.do "<package folder>"
+*   stata-mp -b do "<package folder>/test_peermatch.do" "<package folder>"
 * Judge by the log: no run-time error codes and no failed assertions.
 * ==============================================================================
 

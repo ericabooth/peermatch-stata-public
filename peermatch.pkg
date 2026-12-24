@@ -1,5 +1,5 @@
 v 3
-d peermatch: policy-twin selection by Mahalanobis distance
+d peermatch: policy-twin selection by Mahalanobis distance (maintenance only; now part of peerpick)
 d
 d peermatch finds the comparison units that most resemble one
 d treated unit -- its "policy twins" -- for small-N program
@@ -17,13 +17,17 @@ d writes the shortlist as a ledger file.  Twin ids and
 d distances are returned in r().  It selects and describes;
 d it does not weight twins or estimate effects, so it pairs
 d with synth, scpi, sdid, and the DiD commands.  Deterministic.
-d Since 0.3.0 it runs through peerpick (same author), which must
-d be installed.  Requires Stata 16.0 or newer.
+d
+d peermatch is now part of peerpick (same author), which must be
+d installed.  It keeps working for existing do-files and prints
+d the equivalent peerpick call each time.  It gets no new
+d features; new work should use peerpick.  Requires Stata 16.0
+d or newer.
 d
 d Author: Eric A. Booth, Sr Researcher, Texas 2036
 d Support: eric.a.booth@gmail.com
 d
-d Distribution-Date: 20261220
+d Distribution-Date: 20261224
 d
 f peermatch.ado
 f peermatch.sthlp
