@@ -225,31 +225,23 @@ tables. Run it from the repository folder:
 
 ## Changelog
 
-- 0.3.0 (2026-12-20): `peermatch` now runs through `peerpick` 0.2.0, which
+- 0.3.0 (2026-12-20): `peermatch` runs through `peerpick` 0.2.0, which
   must be installed, and prints the equivalent `peerpick` call
-  (`r(peerpick_cmd)`); it is in maintenance mode. Same syntax, twins,
-  distances, error codes, and stored results. New: the output's `units` and `check` lines; `r(prune_text)`,
-  `r(checks)`, `r(checks_text)`, `r(status)`, and `r(prune)`. Candidates tied
-  at the same distance are now taken in id order (0.2.1 used data order).
-  The ledger's `tm_date` column now holds the whole date (0.2.1 kept ten
-  characters, so the last digit of the year was lost). `generate()` is now
-  missing for units outside the treated unit's `strata()`.
-  New test `tests/test_compat_021.do` against a frozen copy of 0.2.1: twins,
-  distances, balance tables, stability tables, and support numbers agree in
-  15 calls.
-- 0.2.1 (2026-11-14): new command and repository name; behaviour unchanged.
+  (`r(peerpick_cmd)`); it is in maintenance mode. The syntax, distances, error
+  codes, and stored results of 0.2.1 are kept. New: the output's `units` and
+  `check` lines, `r(prune_text)`, `r(checks)`, `r(checks_text)`, `r(status)`, and
+  `r(prune)`. Candidates at the same distance are taken in id order (0.2.1
+  used data order), so a tie can give a different twin. The ledger's `tm_date`
+  holds the full date. `generate()` is missing for units outside the treated
+  unit's `strata()`.
+- 0.2.1 (2026-11-14): new command and repository name.
 - 0.2.0 (2026-11-14): `strata()`, `caliper()`, `pretrend()`, the panel form
   (`time()`, `outcome()`, `window()`, `growth`, `preweight()`), `balance`,
   the support line, `stability`, `saving()`, `nodisplay`; new stored results
   `r(N_pool)`, `r(kth_dist)`, `r(median_dist)`, `r(max_stddiff)`,
   `r(balance)`, `r(stability)`, and the variable lists. The varlist may be
-  omitted when matching on the path alone. Defaults and the 0.1 results are
-  unchanged.
-- 0.1.1 (2026-11-09): `generate()` no longer leaves an all-missing
-  variable behind when the distance step fails (for example, all
-  covariates constant), so a rerun does not stop with "already defined".
-  The test battery finds the package folder itself and puts it first on
-  the adopath.
+  omitted when matching on the path alone.
+- 0.1.1 (2026-11-09): maintenance release.
 - 0.1.0 (2026-07-06): first release.
 
 ## License

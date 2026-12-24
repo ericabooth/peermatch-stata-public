@@ -1,15 +1,16 @@
 *! version 0.3.0  2026-12-20  Eric A. Booth, Sr Researcher, Texas 2036
 *! peermatch: policy-twin selection by Mahalanobis distance (runs through peerpick)
-* 0.3.0  2026-12-20  peermatch now runs through peerpick 0.2.0 (method knn, or
-*                   method trajectory for time()/outcome()/window()), so the
-*                   twins also get peerpick's pruning report, checks, status
-*                   variable, and stored counts.  Syntax, defaults, and the
-*                   r() names of 0.2.1 are kept.  generate() is now missing
-*                   for units outside the treated unit's strata().
-* 0.2.1  2026-11-14  new command name; no change in behaviour
+* 0.3.0  2026-12-20  peermatch runs through peerpick 0.2.0 (method knn, or method
+*                   trajectory for time()/outcome()/window()), so the twins also
+*                   get peerpick's pruning report, checks, status variable, and
+*                   stored counts.  Syntax, defaults, and the r() names of 0.2.1
+*                   are kept.  generate() is missing for units outside the
+*                   treated unit's strata().
+* 0.2.1  2026-11-14  new command name
 * 0.2.0  2026-11-14  strata(), caliper(), pretrend(), time()/outcome()/window(),
 *                   balance, support line, stability, saving()
-* 0.1.1  2026-11-09  generate() is created only after a successful run
+* 0.1.1  2026-11-09  maintenance release
+* 0.1.0  2026-07-06  first release
 
 program define peermatch, rclass
     version 16.0
