@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 0.3.0  2026-12-20}{...}
+{* *! version 0.3.1  2026-12-24}{...}
 {vieweralsosee "peerpick" "help peerpick"}{...}
 {vieweralsosee "[R] teffects nnmatch" "help teffects nnmatch"}{...}
 {vieweralsosee "[MV] cluster kmeans" "help cluster kmeans"}{...}
@@ -98,7 +98,7 @@ will not be submitted to SSC.  Install {cmd:peerpick} with:{p_end}
 
 {pstd}
 The syntax, the twins, their distances, and the stored results are the same
-as in 0.2.1 (a frozen copy of 0.2.1 is compared against 0.3.0 in
+as in 0.2.1 (a frozen copy of 0.2.1 is compared against this version in
 {cmd:tests/test_compat_021.do}).  From {cmd:peerpick} it gains a {bf:units}
 line that counts every unit by what happened to it (twin, candidate not
 picked, outside the stratum, missing values, beyond the caliper), {bf:check}
@@ -192,10 +192,10 @@ stratum.{p_end}
 {phang}{cmd:caliper(}{it:#}{cmd:)} drops candidates farther than {it:#} from
 the treated unit, on the distance scale in use.  Fewer than {cmd:ntwins()}
 twins may then be returned, and {cmd:r(k)} records how many; when no candidate
-is within the caliper the command stops with an error and names the nearest
-distance.  Under the Mahalanobis metric a caliper of 2 or 3 is loose; under
-{cmd:standardize} it scales with the number of covariates.  Run once with
-{cmd:generate()} to see the distribution before choosing one.{p_end}
+is within the caliper the command stops with an error.  Under the Mahalanobis
+metric a caliper of 2 or 3 is loose; under {cmd:standardize} it scales with the
+number of covariates.  Run once with {cmd:generate()} to see the distribution
+before choosing one.{p_end}
 
 {dlgtab:The outcome's path before the policy}
 
@@ -243,7 +243,7 @@ shortlist as a ledger file: one row for the treated unit ({cmd:twin_rank}
 0) and one per twin, with the covariates and path columns, and with the
 treated id, metric, covariate list, strata, caliper, and date in columns
 {cmd:tm_*}.  In the panel form the covariate and strata values in the file are
-those of each unit's first period in the data, and there are no path columns.
+those of the last period of the window, and there are no path columns.
 A {cmd:.csv} extension writes CSV; anything else writes a {cmd:.dta} with a
 data label and a note.  This is the record to file with the project before
 the outcome data arrive.{p_end}
@@ -344,10 +344,10 @@ synthetic-control or difference-in-differences command.
 {phang2}{cmd:. keep if year <= 1944}{p_end}
 {phang2}{cmd:. keep company year invest mvalue kstock}{p_end}
 {phang2}{cmd:. reshape wide invest mvalue kstock, i(company) j(year)}{p_end}
-{phang2}{cmd:. peermatch mvalue1944 kstock1944, id(company) treated(1) pretrend(invest1935-invest1944) ntwins(3)}{p_end}
+{phang2}{cmd:. peermatch mvalue1944 kstock1944, id(company) treated(1) pretrend(invest*) ntwins(3)}{p_end}
 
 {pstd}{bf:Let the pre-trend dominate the covariates}{p_end}
-{phang2}{cmd:. peermatch mvalue1944 kstock1944, id(company) treated(1) pretrend(invest1935-invest1944) preweight(4)}{p_end}
+{phang2}{cmd:. peermatch mvalue1944 kstock1944, id(company) treated(1) pretrend(invest*) preweight(4)}{p_end}
 
 {pstd}{bf:Retrieve the twins programmatically}{p_end}
 {phang2}{cmd:. sysuse auto, clear}{p_end}

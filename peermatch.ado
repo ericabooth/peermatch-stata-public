@@ -1,5 +1,6 @@
-*! version 0.3.0  2026-12-20  Eric A. Booth, Sr Researcher, Texas 2036
+*! version 0.3.1  2026-12-24  Eric A. Booth, Sr Researcher, Texas 2036
 *! peermatch: policy-twin selection by Mahalanobis distance (runs through peerpick)
+* 0.3.1  2026-12-24  works with peerpick 0.3.0
 * 0.3.0  2026-12-20  peermatch runs through peerpick 0.2.0 (method knn, or method
 *                   trajectory for time()/outcome()/window()), so the twins also
 *                   get peerpick's pruning report, checks, status variable, and
@@ -25,7 +26,7 @@ program define peermatch, rclass
     capture which peerpick
     if _rc {
         display as error "peermatch 0.3 runs through peerpick 0.2.0 or newer; install it with"
-        display as error `"  net install peerpick, from("https://raw.githubusercontent.com/ericabooth/peerpick-stata-public/main/src/") replace"'
+        display as error `"  net install peerpick, from("https://raw.githubusercontent.com/ericabooth/peerpick-stata-public/main/") replace"'
         exit 199
     }
     local covs `varlist'
@@ -172,7 +173,10 @@ program define peermatch, rclass
     tempname B ST PR
     capture confirm matrix r(balance)
     local haveB = (_rc == 0)
-    if `haveB' matrix `B' = r(balance)
+    if `haveB' {
+        matrix `B' = r(balance)
+        matrix `B' = `B'[1..., 1..4]
+    }
     matrix `ST' = r(status)
     matrix `PR' = r(prune)
     if `haveB' matrix colnames `B' = treated twins sample stddiff
@@ -182,7 +186,11 @@ program define peermatch, rclass
 
     * twins and distances in rank order
     tempvar first
-    if `panel' quietly bysort `id' (`time'): gen byte `first' = (_n == 1)
+    if `panel' {
+        * the first row of each unit within the estimation sample
+        quietly bysort `id' (`time'): gen long `first' = sum(`gp'_status < .)
+        quietly replace `first' = (`first' == 1 & `gp'_status < .)
+    }
     else quietly gen byte `first' = 1
     local twins ""
     local dists ""
@@ -327,9 +335,13 @@ program define peermatch, rclass
 
     * ---- ledger file: the shortlist with what produced it ------------------------
     if `"`saving'"' != "" {
-        tempvar twinrank
-        quietly gen int `twinrank' = `gp'_rank if `first'
-        quietly replace `twinrank' = 0 if `gp'_status == 1 & `first'
+        * one row per unit; in the panel form, the last period of the window,
+        * whose covariates and strata the match used
+        tempvar twinrank ledrow
+        if `panel' quietly gen byte `ledrow' = (`time' == `w1' & `gp'_status < .)
+        else quietly gen byte `ledrow' = 1
+        quietly gen int `twinrank' = `gp'_rank if `ledrow'
+        quietly replace `twinrank' = 0 if `gp'_status == 1 & `ledrow'
         _tm_save `covs' `pretrend', saving(`saving') id(`id') rank(`twinrank') ///
             treated(`treatval') metric(`metric') strata(`strata') caliper(`caliper') ///
             showtab(`=("`display'" == "")')

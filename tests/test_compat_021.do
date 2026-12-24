@@ -1,4 +1,4 @@
-* test_compat_021.do -- peermatch 0.3.0 (through peerpick) against a frozen
+* test_compat_021.do -- peermatch (through peerpick) against a frozen
 * copy of 0.2.1 (tests/fixtures/peermatch021.ado): the same twins, in the same
 * order, at the same distances, on wide, long, strata, caliper, standardized,
 * growth, and weighted-path calls.

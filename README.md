@@ -218,13 +218,14 @@ on the adopath.
 
 `tests/test_compat_021.do` runs 15 calls (wide and long, strata, caliper,
 z-scores, growth, weighted paths, path only) through both 0.2.1, kept as
-`tests/fixtures/peermatch021.ado`, and 0.3.0, and asserts the same twins in
+`tests/fixtures/peermatch021.ado`, and the current version, and asserts the same twins in
 the same order at the same distances, with the same balance and stability
 tables. Run it from the repository folder:
 `do tests/test_compat_021.do`.
 
 ## Changelog
 
+- 0.3.1 (2026-12-24): works with `peerpick` 0.3.0.
 - 0.3.0 (2026-12-20): `peermatch` runs through `peerpick` 0.2.0, which
   must be installed, and prints the equivalent `peerpick` call
   (`r(peerpick_cmd)`); it is in maintenance mode. The syntax, distances, error
