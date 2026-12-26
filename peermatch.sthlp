@@ -389,7 +389,7 @@ synthetic-control or difference-in-differences command.
 
 {p2col 5 18 22 2: Matrices}{p_end}
 {synopt :{cmd:r(balance)}}rows = covariates and path columns; columns treated, twins, sample, stddiff{p_end}
-{synopt :{cmd:r(stability)}}rows = each removed covariate or block; columns twins, shared, overlap (with {cmd:stability}){p_end}
+{synopt :{cmd:r(stability)}}rows = each removed covariate or block, named r1, r2, ... in the order of the printed table; columns twins, shared, overlap (with {cmd:stability}){p_end}
 {synopt :{cmd:r(status)}}units by status code (see {help peerpick##pruning:peerpick}), 11 x 1{p_end}
 {synopt :{cmd:r(prune)}}units dropped by rule (missing, size, flag, outlier, distance), 5 x 1{p_end}
 {p2colreset}{...}

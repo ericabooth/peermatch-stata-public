@@ -175,7 +175,7 @@ Jaccard index $|A \cap B| / |A \cup B|$, which is 1 for the same twins and
 | `r(dists)` | space-separated distances aligned with `r(twins)` |
 | `r(treated)`, `r(metric)`, `r(covariates)`, `r(pretrend)`, `r(strata)`, `r(outcome)`, `r(window)` | what was used |
 | `r(balance)` | covariates and path columns by (treated, twins, sample, stddiff) |
-| `r(stability)` | removed covariate or block by (twins, shared, overlap), with the `stability` option |
+| `r(stability)` | removed covariate or block (rows r1, r2, ... in the order of the printed table) by (twins, shared, overlap), with the `stability` option |
 | `r(peerpick_cmd)` | the equivalent `peerpick` call |
 | `r(prune_text)` | the `units` line: counts by status |
 | `r(checks)`, `r(checks_text)` | keywords of the checks that fired; one sentence for each |
